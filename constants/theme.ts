@@ -1,23 +1,3 @@
-// export const colors ={
-//   bg: {
-//     primary: "#E6F0FA",
-//     secondary: "#D4E4F7",
-//   },
-//   accent: {
-//     primary: "#0D47A1",
-//     secondary: "#01579B",
-//     dim: "#64B5F6",
-//   },
-//   text: {
-//     primary: "#0D47A1",
-//     secondary: "#1565C0",
-//     muted: "#42A5F5",
-//   },
-//   input: {
-//     background: "#E3F2FD",
-//     border: "#90CAF9",
-//   },
-// };
 
 export const colors = {
   bg: {

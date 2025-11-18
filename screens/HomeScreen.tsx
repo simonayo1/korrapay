@@ -18,7 +18,7 @@ export const HomeScreen = () => {
     <View style={styles.container}>
       {/* Gradient Background */}
       <LinearGradient
-        colors={["#F7FAFC", "#EDF2F7", "#E2E8F0"]}
+        colors={["#F8FAFC", "#F1F5F9"]}
         style={StyleSheet.absoluteFillObject}
       />
 
@@ -44,25 +44,30 @@ export const HomeScreen = () => {
 
         {/* Enhanced Wallet Card with Shadow */}
         <View style={styles.walletCardContainer}>
-          <View style={styles.walletCard}>
+          <LinearGradient
+            colors={[colors.accent.primary, colors.accent.secondary]}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={styles.walletCard}
+          >
             <View style={styles.walletTop}>
               <View style={styles.balanceSection}>
                 <Text style={styles.walletLabel}>Total Balance</Text>
                 <Text style={styles.walletAmount}>
-                  {balanceVisible ? "$12,475.29" : "••••••"}
+                  {balanceVisible ? "$12,475.29" : "******"}
                 </Text>
                 <Text style={styles.walletSub}>
-                  {balanceVisible ? "≈ ₦19,280,000.00" : "••••••••••"}
+                  {balanceVisible ? "≈ ₦19,280,000.00" : "**********"}
                 </Text>
               </View>
-              <TouchableOpacity 
+              <TouchableOpacity
                 style={styles.eyeButton}
                 onPress={() => setBalanceVisible(!balanceVisible)}
               >
-                <Ionicons 
-                  name={balanceVisible ? "eye-outline" : "eye-off-outline"} 
-                  size={20} 
-                  color="#fff" 
+                <Ionicons
+                  name={balanceVisible ? "eye-outline" : "eye-off-outline"}
+                  size={20}
+                  color="#fff"
                 />
               </TouchableOpacity>
             </View>
@@ -86,17 +91,27 @@ export const HomeScreen = () => {
             {/* KRP Cashback Badge */}
             <View style={styles.krpBadge}>
               <View style={styles.krpIconWrapper}>
-                <MaterialCommunityIcons name="star-circle" size={16} color="#FCC419" />
+                <MaterialCommunityIcons
+                  name="star-circle"
+                  size={16}
+                  color="#FCC419"
+                />
               </View>
               <View style={styles.krpTextWrapper}>
                 <Text style={styles.krpLabel}>$KRP Cashback</Text>
-                <Text style={styles.krpAmount}>1,247.5 KORA</Text>
+                <Text style={styles.krpAmount}>
+                  {balanceVisible ? "1,333.50" : "*****"} KORA
+                </Text>
               </View>
               <TouchableOpacity>
-                <Ionicons name="chevron-forward" size={16} color="rgba(255,255,255,0.6)" />
+                <Ionicons
+                  name="chevron-forward"
+                  size={16}
+                  color="rgba(255,255,255,0.6)"
+                />
               </TouchableOpacity>
             </View>
-          </View>
+          </LinearGradient>
         </View>
 
         {/* Quick Actions with Better Spacing */}
@@ -129,19 +144,24 @@ export const HomeScreen = () => {
         <View style={styles.section}>
           <View style={styles.krpBannerContainer}>
             <LinearGradient
-              colors={["#FCC419", "#F59F00"]}
+              colors={["#3B82F6", "#2563EB"]}
               start={{ x: 0, y: 0 }}
               end={{ x: 1, y: 1 }}
               style={styles.krpBanner}
             >
               <View style={styles.krpBannerContent}>
-                <MaterialCommunityIcons name="star-circle" size={24} color="#fff" />
+                <MaterialCommunityIcons
+                  name="star-circle"
+                  size={24}
+                  color="#fff"
+                />
                 <View style={styles.krpBannerText}>
                   <Text style={styles.krpBannerTitle}>
                     Earn $KORA on Every Payment! 🎉
                   </Text>
                   <Text style={styles.krpBannerSubtitle}>
-                    Make crossborder payments & daily transactions to earn cashback rewards
+                    Make crossborder payments & daily transactions to earn
+                    cashback rewards
                   </Text>
                 </View>
               </View>

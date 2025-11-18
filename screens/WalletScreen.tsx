@@ -1,102 +1,139 @@
-// src/screens/SendScreen.tsx
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import {
   View,
   Text,
   StyleSheet,
   TouchableOpacity,
-  TextInput,
   ScrollView,
-  KeyboardAvoidingView,
-  Platform,
+  Modal,
   Alert,
 } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
-import { colors, typography } from "../constants/theme";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
+import * as Clipboard from "expo-clipboard";
+import { Camera, CameraView } from "expo-camera";
+import { colors, typography } from "../constants/theme";
+import TransactionItem, { Transaction } from "../components/TransactionItem";
+import TransactionReceiptModal from "../components/TransactionModal";
+import { Toast } from "toastify-react-native";
 
-export const SendScreen = () => {
-  const [amount, setAmount] = useState("");
-  const [recipientAddress, setRecipientAddress] = useState("");
-  const [isAddressValid, setIsAddressValid] = useState(false);
+export default function WalletScreen() {
+  const [balanceVisible, setBalanceVisible] = useState(true);
+  const [redeemModalVisible, setRedeemModalVisible] = useState(false);
+  const [scannerVisible, setScannerVisible] = useState(false);
+  const [hasPermission, setHasPermission] = useState<boolean>(false);
+  const [selectedTransaction, setSelectedTransaction] =
+    useState<Transaction | null>(null);
+  const [receiptModalVisible, setReceiptModalVisible] = useState(false);
 
-  // USDC to NGN conversion rate
-  const usdcToNgn = 1545.5;
-  const nairaAmount = amount
-    ? (parseFloat(amount) * usdcToNgn).toFixed(2)
-    : "0.00";
+  const walletAddress = "0xAyò1234567890d8f2";
 
-  // Available balance
-  const availableBalance = 5420.75;
-  const networkFee = 0.5;
+  // Ask for camera permission for QR scanner
+  useEffect(() => {
+    (async () => {
+      const { status } = await Camera.requestCameraPermissionsAsync();
+      setHasPermission(status === "granted");
+    })();
+  }, []);
 
-  const handleSetMax = () => {
-    const maxSendable = Math.max(0, availableBalance - networkFee);
-    setAmount(maxSendable.toFixed(2));
+  const handleCopy = async () => {
+    await Clipboard.setStringAsync(walletAddress);
+    Toast.success("Address copied");
   };
 
-  const handleAmountChange = (text: string) => {
-    const cleaned = text.replace(/[^0-9.]/g, "");
-    const parts = cleaned.split(".");
-    if (parts.length > 2) return;
-
-    if (parts[1]?.length > 2) {
-      setAmount(parts[0] + "." + parts[1].slice(0, 2));
-    } else {
-      setAmount(cleaned);
-    }
+  const handleBarCodeScanned = ({ type, data }: any) => {
+    setScannerVisible(false);
+    Alert.alert("Scanned", `QR Code: ${data}`);
   };
 
-  const handleAddressChange = (text: string) => {
-    setRecipientAddress(text);
-    const isEthAddress = /^0x[a-fA-F0-9]{40}$/.test(text);
-    const isENS = /^[a-zA-Z0-9-]+\.eth$/.test(text);
-    setIsAddressValid(isEthAddress || isENS);
+  const handleTransactionPress = (transaction: Transaction) => {
+    setSelectedTransaction(transaction);
+    setReceiptModalVisible(true);
   };
 
-  const parsedAmount = parseFloat(amount) || 0;
-  const totalAmount = parsedAmount + networkFee;
-  const isAmountValid = parsedAmount > 0 && totalAmount <= availableBalance;
-  const isFormValid = isAmountValid && recipientAddress.length > 0;
+  const koraBalance = 2450.75;
+  const koraThreshold = 3000;
+  const canRedeem = koraBalance >= koraThreshold;
+  const usdcBalance = 5000.0;
+  const nairaRate = 1650;
+  const nairaEquivalent = usdcBalance * nairaRate;
 
-  const handleContinue = () => {
-    if (!isFormValid) return;
-
-    if (!isAddressValid && recipientAddress.length > 0) {
-      Alert.alert(
-        "Invalid Address",
-        "Please enter a valid Ethereum address (0x...) or ENS name (.eth)",
-        [{ text: "OK" }]
-      );
-      return;
-    }
-
-    if (totalAmount > availableBalance) {
-      Alert.alert(
-        "Insufficient Balance",
-        `You need ${totalAmount.toFixed(
-          2
-        )} USDC but only have ${availableBalance.toFixed(2)} USDC available.`,
-        [{ text: "OK" }]
-      );
-      return;
-    }
-
-    Alert.alert(
-      "Confirm Transaction",
-      `Send ${parsedAmount.toFixed(2)} USDC to ${recipientAddress.slice(
-        0,
-        10
-      )}...?`,
-      [
-        { text: "Cancel", style: "cancel" },
-        {
-          text: "Confirm",
-          onPress: () => console.log("Transaction confirmed"),
-        },
-      ]
-    );
-  };
+  const recentTxs: Transaction[] = [
+    {
+      type: "sent",
+      category: "transfer",
+      title: "Sent",
+      amount: "-200.00",
+      time: "2 hours ago",
+      address: "0x742d...a8f3",
+      icon: "arrow-up",
+      color: "#EF4444",
+      txHash:
+        "0x742d35e9f8b2c1a4d6e7f9a8b3c2d1e0f9a8b7c6d5e4f3a2b1c0d9e8f7a6b5c4",
+      status: "completed",
+      network: "Base",
+      fee: "$2.50",
+    },
+    {
+      type: "received",
+      category: "transfer",
+      title: "Received",
+      amount: "+450.00",
+      time: "5 hours ago",
+      address: "0x8b4e...2c91",
+      icon: "arrow-down",
+      color: "#10B981",
+      txHash:
+        "0x8b4e72c9a1f3d5e6b7a8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0",
+      status: "completed",
+      network: "Base",
+      fee: "$1.80",
+    },
+    {
+      type: "airtime",
+      category: "utility",
+      title: "Airtime Purchase",
+      amount: "-25.00",
+      time: "1 day ago",
+      address: "MTN Nigeria",
+      icon: "phone-portrait",
+      color: "#F59E0B",
+      status: "completed",
+    },
+    {
+      type: "bills",
+      category: "utility",
+      title: "Electricity Bill",
+      amount: "-75.50",
+      time: "2 days ago",
+      address: "EKEDC Postpaid",
+      icon: "flash",
+      color: "#8B5CF6",
+      status: "completed",
+    },
+    {
+      type: "cashback",
+      category: "reward",
+      title: "KORA Cashback",
+      amount: "+125.50 KORA",
+      time: "2 days ago",
+      address: "Transaction reward",
+      icon: "gift",
+      color: "#3B82F6",
+      status: "completed",
+    },
+    {
+      type: "bills",
+      category: "utility",
+      title: "Internet Subscription",
+      amount: "-50.00",
+      time: "3 days ago",
+      address: "Spectranet",
+      icon: "wifi",
+      color: "#EC4899",
+      status: "completed",
+    },
+  ];
 
   return (
     <View style={styles.container}>
@@ -105,763 +142,809 @@ export const SendScreen = () => {
         style={StyleSheet.absoluteFillObject}
       />
 
-      {/* Header */}
-      <View style={styles.header}>
-        <TouchableOpacity style={styles.headerButton}>
-          <Ionicons name="arrow-back" size={24} color="#1E293B" />
-        </TouchableOpacity>
-        <View style={styles.headerCenter}>
-          <Text style={styles.headerTitle}>Send Money</Text>
-          <View style={styles.assetBadge}>
-            <LinearGradient
-              colors={["#3B82F6", "#2563EB"]}
-              style={styles.usdcIconGradient}
+      {/* QR Scanner Modal */}
+      <Modal visible={scannerVisible} animationType="slide">
+        <View style={{ flex: 1, backgroundColor: "#000" }}>
+          <TouchableOpacity
+            style={{
+              position: "absolute",
+              top: 50,
+              right: 20,
+              zIndex: 20,
+              backgroundColor: "#fff",
+              padding: 10,
+              borderRadius: 10,
+            }}
+            onPress={() => setScannerVisible(false)}
+          >
+            <Ionicons name="close" size={28} color="#000" />
+          </TouchableOpacity>
+
+          {hasPermission ? (
+            <CameraView
+              onBarcodeScanned={handleBarCodeScanned}
+              style={{ flex: 1 }}
+            />
+          ) : (
+            <View
+              style={{
+                flex: 1,
+                justifyContent: "center",
+                alignItems: "center",
+              }}
             >
-              <MaterialCommunityIcons
-                name="currency-usd"
-                size={14}
-                color="#fff"
-              />
-            </LinearGradient>
-            <Text style={styles.assetText}>USDC</Text>
-            <View style={styles.assetNetwork}>
-              <Text style={styles.assetNetworkText}>Base</Text>
+              <Text style={{ color: "#fff" }}>
+                Camera permission not granted
+              </Text>
             </View>
-          </View>
+          )}
         </View>
-        <TouchableOpacity style={styles.headerButton}>
-          <Ionicons name="qr-code-outline" size={24} color="#1E293B" />
-        </TouchableOpacity>
-      </View>
+      </Modal>
 
-      <KeyboardAvoidingView
-        behavior={Platform.OS === "ios" ? "padding" : "height"}
-        style={styles.content}
+      {/* Transaction Receipt Modal */}
+      <TransactionReceiptModal
+        visible={receiptModalVisible}
+        transaction={selectedTransaction}
+        onClose={() => setReceiptModalVisible(false)}
+      />
+
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={styles.scrollContent}
       >
-        <ScrollView
-          showsVerticalScrollIndicator={false}
-          contentContainerStyle={styles.scrollContent}
-          keyboardShouldPersistTaps="handled"
-        >
-          {/* Amount Section */}
-          <View style={styles.amountSection}>
-            <View style={styles.amountCard}>
-              <View style={styles.amountHeader}>
-                <Text style={styles.sectionLabel}>You're Sending</Text>
-              </View>
+        {/* Header */}
+        <View style={styles.header}>
+          <View>
+            <Text
+              style={[
+                styles.title,
+                { fontFamily: typography.fontFamily.black },
+              ]}
+            >
+              Wallet
+            </Text>
+            <Text
+              style={[
+                styles.subtitle,
+                { fontFamily: typography.fontFamily.medium },
+              ]}
+            >
+              Spend like a pro
+            </Text>
+          </View>
+          <TouchableOpacity style={styles.headerButton}>
+            <Ionicons
+              name="settings-outline"
+              size={24}
+              color={colors.text.primary}
+            />
+          </TouchableOpacity>
+        </View>
 
-              <View style={styles.amountInputContainer}>
-                <View style={styles.currencySymbol}>
-                  <Text style={styles.dollarSign}>$</Text>
+        {/* Main Balance Card */}
+        <View style={styles.balanceCardContainer}>
+          <LinearGradient
+            colors={[colors.accent.primary, colors.accent.secondary]}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={styles.balanceCard}
+          >
+            {/* Balance Section */}
+            <View style={styles.balanceTop}>
+              <View style={styles.balanceSection}>
+                <Text
+                  style={[
+                    styles.balanceLabel,
+                    { fontFamily: typography.fontFamily.semibold },
+                  ]}
+                >
+                  Available Balance
+                </Text>
+                <View style={styles.balanceRow}>
+                  <Text
+                    style={[
+                      styles.balanceAmount,
+                      { fontFamily: typography.fontFamily.black },
+                    ]}
+                  >
+                    {balanceVisible ? "$5,000.00" : "*******"}
+                  </Text>
+                  <TouchableOpacity
+                    style={styles.eyeButton}
+                    onPress={() => setBalanceVisible(!balanceVisible)}
+                  >
+                    <Ionicons
+                      name={balanceVisible ? "eye-outline" : "eye-off-outline"}
+                      size={22}
+                      color="#fff"
+                    />
+                  </TouchableOpacity>
                 </View>
-                <TextInput
-                  style={styles.amountInput}
-                  value={amount}
-                  onChangeText={handleAmountChange}
-                  placeholder="0.00"
-                  placeholderTextColor="#CBD5E1"
-                  keyboardType="decimal-pad"
-                  maxLength={10}
+                <View style={styles.currencyInfoRow}>
+                  <Text
+                    style={[
+                      styles.nairaEquivalent,
+                      { fontFamily: typography.fontFamily.bold },
+                    ]}
+                  >
+                    ≈ ₦
+                    {balanceVisible
+                      ? nairaEquivalent.toLocaleString()
+                      : "*****"}
+                  </Text>
+                </View>
+              </View>
+            </View>
+
+            {/* Wallet Address */}
+            <View style={styles.walletAddressInCard}>
+              <View style={styles.addressInCardLeft}>
+                <Ionicons
+                  name="wallet-outline"
+                  size={18}
+                  color="rgba(255,255,255,0.9)"
                 />
-                <View style={styles.usdcBadge}>
-                  <Text style={styles.usdcBadgeText}>USDC</Text>
-                </View>
-              </View>
-
-              <View style={styles.conversionRow}>
-                <Text style={styles.convertedAmount}>
-                  {amount && parseFloat(amount) > 0
-                    ? `≈ ₦${parseFloat(nairaAmount).toLocaleString("en-NG", {
-                        minimumFractionDigits: 2,
-                        maximumFractionDigits: 2,
-                      })}`
-                    : "Enter amount to see NGN equivalent"}
+                <Text
+                  style={[
+                    styles.addressInCardText,
+                    { fontFamily: typography.fontFamily.bold },
+                  ]}
+                >
+                  0xAH8...d8f2
                 </Text>
               </View>
 
-              {/* Error state */}
-              {parsedAmount > 0 && totalAmount > availableBalance && (
-                <View style={styles.errorBanner}>
-                  <Ionicons name="alert-circle" size={16} color="#EF4444" />
-                  <Text style={styles.errorText}>
-                    Insufficient balance • Need {totalAmount.toFixed(2)} USDC
-                  </Text>
-                </View>
-              )}
-
-              {/* Balance Info */}
-              <View style={styles.balanceCard}>
-                <View style={styles.balanceLeft}>
-                  <View style={styles.walletIconContainer}>
-                    <Ionicons name="wallet" size={16} color="#3B82F6" />
-                  </View>
-                  <View>
-                    <Text style={styles.balanceLabel}>Available Balance</Text>
-                    <Text style={styles.balanceAmount}>
-                      {availableBalance.toFixed(2)} USDC
-                    </Text>
-                  </View>
-                </View>
+              <View style={styles.addressInCardActions}>
                 <TouchableOpacity
-                  style={styles.maxButton}
-                  onPress={handleSetMax}
+                  style={styles.addressInCardBtn}
+                  onPress={handleCopy}
                 >
-                  <LinearGradient
-                    colors={["#3B82F6", "#2563EB"]}
-                    start={{ x: 0, y: 0 }}
-                    end={{ x: 1, y: 1 }}
-                    style={styles.maxButtonGradient}
-                  >
-                    <Text style={styles.maxButtonText}>MAX</Text>
-                  </LinearGradient>
+                  <Ionicons
+                    name="copy-outline"
+                    size={18}
+                    color="rgba(255,255,255,0.9)"
+                  />
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={styles.addressInCardBtn}
+                  onPress={() => setScannerVisible(true)}
+                >
+                  <Ionicons
+                    name="qr-code-outline"
+                    size={18}
+                    color="rgba(255,255,255,0.9)"
+                  />
                 </TouchableOpacity>
               </View>
             </View>
-          </View>
+          </LinearGradient>
+        </View>
 
-          {/* Recipient Section */}
-          <View style={styles.recipientSection}>
-            <Text style={styles.sectionLabel}>Recipient</Text>
-            <View
+        {/* KORA Rewards Card */}
+        <TouchableOpacity
+          style={styles.koraCardContainer}
+          onPress={() => setRedeemModalVisible(true)}
+          activeOpacity={0.9}
+        >
+          <LinearGradient
+            colors={["#3B82F6", "#2563EB"]}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={styles.koraCard}
+          >
+            <View style={styles.koraLeft}>
+              <View style={styles.koraIconWrapper}>
+                <MaterialCommunityIcons
+                  name="star-circle"
+                  size={32}
+                  color="#fff"
+                />
+              </View>
+              <View style={styles.koraTextSection}>
+                <Text
+                  style={[
+                    styles.koraTitle,
+                    { fontFamily: typography.fontFamily.semibold },
+                  ]}
+                >
+                  KORA Rewards
+                </Text>
+                <Text
+                  style={[
+                    styles.koraBalance,
+                    { fontFamily: typography.fontFamily.black },
+                  ]}
+                >
+                  {balanceVisible ? `${koraBalance.toLocaleString()}` : "****"}
+                </Text>
+                <Text
+                  style={[
+                    styles.koraSubtext,
+                    { fontFamily: typography.fontFamily.semibold },
+                  ]}
+                >
+                  {canRedeem
+                    ? "🎉 Ready to redeem!"
+                    : `${(koraThreshold - koraBalance).toFixed(
+                        0
+                      )} more to redeem`}
+                </Text>
+              </View>
+            </View>
+            <View style={styles.koraRight}>
+              {canRedeem && (
+                <View style={styles.redeemBadge}>
+                  <Text
+                    style={[
+                      styles.redeemBadgeText,
+                      { fontFamily: typography.fontFamily.bold },
+                    ]}
+                  >
+                    Redeem
+                  </Text>
+                </View>
+              )}
+              <Ionicons name="chevron-forward" size={22} color="#fff" />
+            </View>
+          </LinearGradient>
+        </TouchableOpacity>
+
+        {/* Transaction History Section */}
+        <View style={styles.historySection}>
+          <View style={styles.historySectionHeader}>
+            <Text
               style={[
-                styles.inputCard,
-                recipientAddress.length > 0 &&
-                  (isAddressValid
-                    ? styles.inputCardValid
-                    : styles.inputCardInvalid),
+                styles.historySectionTitle,
+                { fontFamily: typography.fontFamily.extrabold },
               ]}
             >
-              <View style={styles.inputIconWrapper}>
-                {isAddressValid ? (
-                  <View style={styles.validIconContainer}>
-                    <Ionicons
-                      name="checkmark-circle"
-                      size={22}
-                      color="#10B981"
-                    />
-                  </View>
-                ) : (
-                  <View style={styles.addressIconContainer}>
-                    <Ionicons name="person-outline" size={20} color="#64748B" />
-                  </View>
-                )}
-              </View>
-              <View style={styles.inputWrapper}>
-                <Text style={styles.inputLabel}>Address or ENS</Text>
-                <TextInput
-                  style={styles.addressInput}
-                  value={recipientAddress}
-                  onChangeText={handleAddressChange}
-                  placeholder="0x... or name.eth"
-                  placeholderTextColor="#CBD5E1"
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                />
-              </View>
-              {recipientAddress.length > 0 && (
-                <TouchableOpacity
-                  onPress={() => {
-                    setRecipientAddress("");
-                    setIsAddressValid(false);
-                  }}
-                  style={styles.clearButton}
-                >
-                  <Ionicons name="close-circle" size={20} color="#94A3B8" />
-                </TouchableOpacity>
-              )}
-            </View>
-
-            {/* Quick Actions */}
-            <View style={styles.quickActions}>
-              <TouchableOpacity style={styles.quickActionButton}>
-                <View style={styles.quickActionIcon}>
-                  <Ionicons name="time-outline" size={18} color="#3B82F6" />
-                </View>
-                <Text style={styles.quickActionText}>Beneficiaries</Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity style={styles.quickActionButton}>
-                <View style={styles.quickActionIcon}>
-                  <Ionicons name="qr-code-outline" size={18} color="#3B82F6" />
-                </View>
-                <Text style={styles.quickActionText}>Scan</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-
-          {/* Transaction Summary */}
-          {isFormValid && (
-            <View style={styles.summarySection}>
-              <View style={styles.summaryHeader}>
-                <View style={styles.summaryIconContainer}>
-                  <Ionicons name="receipt-outline" size={18} color="#3B82F6" />
-                </View>
-                <Text style={styles.summaryTitle}>Transaction Details</Text>
-              </View>
-
-              <View style={styles.summaryBody}>
-                <View style={styles.summaryRow}>
-                  <Text style={styles.summaryLabel}>Amount</Text>
-                  <Text style={styles.summaryValue}>
-                    {parsedAmount.toFixed(2)} USDC
-                  </Text>
-                </View>
-
-                <View style={styles.summaryRow}>
-                  <View style={styles.feeLabel}>
-                    <Text style={styles.summaryLabel}>Network Fee</Text>
-                    <Ionicons
-                      name="information-circle-outline"
-                      size={14}
-                      color="#94A3B8"
-                    />
-                  </View>
-                  <Text style={styles.summaryValue}>
-                    {networkFee.toFixed(2)} USDC
-                  </Text>
-                </View>
-
-                <View style={styles.summaryDivider} />
-
-                <View style={styles.summaryRowTotal}>
-                  <Text style={styles.summaryLabelTotal}>Total Amount</Text>
-                  <View style={styles.totalValueContainer}>
-                    <Text style={styles.summaryValueTotal}>
-                      {totalAmount.toFixed(2)} USDC
-                    </Text>
-                    <Text style={styles.summaryValueNaira}>
-                      ≈ ₦
-                      {(totalAmount * usdcToNgn).toLocaleString("en-NG", {
-                        minimumFractionDigits: 2,
-                        maximumFractionDigits: 2,
-                      })}
-                    </Text>
-                  </View>
-                </View>
-              </View>
-            </View>
-          )}
-
-          {/* Info Banner */}
-          <View style={styles.infoBanner}>
-            <View style={styles.infoIconContainer}>
-              <Ionicons name="shield-checkmark" size={18} color="#3B82F6" />
-            </View>
-            <View style={styles.infoTextContainer}>
-              <Text style={styles.infoTitle}>Secure & Fast</Text>
-              <Text style={styles.infoText}>
-                Transactions confirmed in ~2 minutes on Base network
-              </Text>
-            </View>
-          </View>
-
-          <View style={{ height: 140 }} />
-        </ScrollView>
-
-        {/* Bottom Send Button */}
-        <View style={styles.bottomContainer}>
-          <TouchableOpacity
-            style={[
-              styles.sendButton,
-              !isFormValid && styles.sendButtonDisabled,
-            ]}
-            disabled={!isFormValid}
-            activeOpacity={0.8}
-            onPress={handleContinue}
-          >
-            <LinearGradient
-              colors={
-                isFormValid ? ["#3B82F6", "#2563EB"] : ["#E2E8F0", "#CBD5E1"]
-              }
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-              style={styles.sendButtonGradient}
-            >
+              Recent Activity
+            </Text>
+            <TouchableOpacity>
               <Text
                 style={[
-                  styles.sendButtonText,
-                  !isFormValid && styles.sendButtonTextDisabled,
+                  styles.viewAllLink,
+                  { fontFamily: typography.fontFamily.bold },
                 ]}
               >
-                {isFormValid ? "Review & Send" : "Enter Details"}
+                View All
               </Text>
-              {isFormValid && (
-                <Ionicons
-                  name="arrow-forward"
-                  size={20}
-                  color="#fff"
-                  style={{ marginLeft: 8 }}
-                />
-              )}
-            </LinearGradient>
-          </TouchableOpacity>
+            </TouchableOpacity>
+          </View>
+
+          <View style={styles.historyList}>
+            {recentTxs.map((tx, i) => (
+              <TransactionItem
+                key={i}
+                transaction={tx}
+                isLast={i === recentTxs.length - 1}
+                onPress={() => handleTransactionPress(tx)}
+              />
+            ))}
+          </View>
         </View>
-      </KeyboardAvoidingView>
+
+        <View style={{ height: 30 }} />
+      </ScrollView>
+
+      <Modal
+        visible={redeemModalVisible}
+        transparent={true}
+        animationType="slide"
+        onRequestClose={() => setRedeemModalVisible(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            <TouchableOpacity
+              style={styles.modalClose}
+              onPress={() => setRedeemModalVisible(false)}
+            >
+              <Ionicons name="close" size={26} color="#64748B" />
+            </TouchableOpacity>
+            <View style={styles.modalHeader}>
+              <LinearGradient
+                colors={["#3B82F6", "#2563EB"]}
+                style={styles.modalIconCircle}
+              >
+                <MaterialCommunityIcons
+                  name="star-circle"
+                  size={44}
+                  color="#fff"
+                />
+              </LinearGradient>
+              <Text
+                style={[
+                  styles.modalTitle,
+                  { fontFamily: typography.fontFamily.black },
+                ]}
+              >
+                KORA Rewards
+              </Text>
+              <Text
+                style={[
+                  styles.modalBalance,
+                  { fontFamily: typography.fontFamily.black },
+                ]}
+              >
+                {koraBalance.toLocaleString()} KORA
+              </Text>
+            </View>
+            <View style={styles.modalInfoBox}>
+              <Ionicons name="information-circle" size={22} color="#3B82F6" />
+              <Text
+                style={[
+                  styles.modalInfoText,
+                  { fontFamily: typography.fontFamily.medium },
+                ]}
+              >
+                Hold your KORA tokens to benefit from future value appreciation.
+                As our ecosystem grows, early holders may see significant
+                returns!
+              </Text>
+            </View>
+            {canRedeem ? (
+              <>
+                <View style={styles.modalSection}>
+                  <Text
+                    style={[
+                      styles.modalSectionTitle,
+                      { fontFamily: typography.fontFamily.extrabold },
+                    ]}
+                  >
+                    Redeem Options
+                  </Text>
+                  <TouchableOpacity style={styles.redeemOption}>
+                    <View style={styles.redeemOptionLeft}>
+                      <View
+                        style={[
+                          styles.redeemOptionIcon,
+                          { backgroundColor: "#2775CA15" },
+                        ]}
+                      >
+                        <Ionicons name="cash" size={26} color="#2775CA" />
+                      </View>
+                      <View>
+                        <Text
+                          style={[
+                            styles.redeemOptionTitle,
+                            { fontFamily: typography.fontFamily.bold },
+                          ]}
+                        >
+                          Convert to USDC
+                        </Text>
+                        <Text
+                          style={[
+                            styles.redeemOptionSubtext,
+                            { fontFamily: typography.fontFamily.medium },
+                          ]}
+                        >
+                          ≈ ${(koraBalance * 0.5).toFixed(2)} USDC
+                        </Text>
+                      </View>
+                    </View>
+                    <Ionicons
+                      name="chevron-forward"
+                      size={22}
+                      color="#94A3B8"
+                    />
+                  </TouchableOpacity>
+                  <TouchableOpacity style={styles.redeemOption}>
+                    <View style={styles.redeemOptionLeft}>
+                      <View
+                        style={[
+                          styles.redeemOptionIcon,
+                          { backgroundColor: "#10B98115" },
+                        ]}
+                      >
+                        <Ionicons name="wallet" size={26} color="#10B981" />
+                      </View>
+                      <View>
+                        <Text
+                          style={[
+                            styles.redeemOptionTitle,
+                            { fontFamily: typography.fontFamily.bold },
+                          ]}
+                        >
+                          Withdraw to Bank
+                        </Text>
+                        <Text
+                          style={[
+                            styles.redeemOptionSubtext,
+                            { fontFamily: typography.fontFamily.medium },
+                          ]}
+                        >
+                          Direct bank transfer
+                        </Text>
+                      </View>
+                    </View>
+                    <Ionicons
+                      name="chevron-forward"
+                      size={22}
+                      color="#94A3B8"
+                    />
+                  </TouchableOpacity>
+                </View>
+                <TouchableOpacity style={styles.holdButton}>
+                  <LinearGradient
+                    colors={[colors.accent.primary, colors.accent.secondary]}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 1 }}
+                    style={styles.holdButtonGradient}
+                  >
+                    <Ionicons name="trending-up" size={22} color="#fff" />
+                    <Text
+                      style={[
+                        styles.holdButtonText,
+                        { fontFamily: typography.fontFamily.bold },
+                      ]}
+                    >
+                      Keep Holding for Growth
+                    </Text>
+                  </LinearGradient>
+                </TouchableOpacity>
+              </>
+            ) : (
+              <View style={styles.modalLockedSection}>
+                <Ionicons name="lock-closed" size={52} color="#94A3B8" />
+                <Text
+                  style={[
+                    styles.modalLockedTitle,
+                    { fontFamily: typography.fontFamily.extrabold },
+                  ]}
+                >
+                  Not Yet Available
+                </Text>
+                <Text
+                  style={[
+                    styles.modalLockedText,
+                    { fontFamily: typography.fontFamily.medium },
+                  ]}
+                >
+                  You need {koraThreshold.toLocaleString()} KORA to redeem. Keep
+                  earning through transactions!
+                </Text>
+                <View style={styles.progressBar}>
+                  <View
+                    style={[
+                      styles.progressFill,
+                      { width: `${(koraBalance / koraThreshold) * 100}%` },
+                    ]}
+                  />
+                </View>
+                <Text
+                  style={[
+                    styles.progressText,
+                    { fontFamily: typography.fontFamily.bold },
+                  ]}
+                >
+                  {((koraBalance / koraThreshold) * 100).toFixed(0)}% Complete
+                </Text>
+              </View>
+            )}
+          </View>
+        </View>
+      </Modal>
     </View>
   );
-};
+}
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
   },
+  scrollContent: {
+    paddingTop: 60,
+    paddingBottom: 20,
+  },
   header: {
+    paddingHorizontal: 20,
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    paddingHorizontal: 20,
-    paddingTop: 60,
-    paddingBottom: 24,
+    marginBottom: 28,
+  },
+  title: {
+    fontSize: 36,
+    color: colors.text.primary,
+    letterSpacing: -1.2,
+  },
+  subtitle: {
+    fontSize: 15,
+    color: colors.text.secondary,
+    marginTop: 4,
   },
   headerButton: {
-    width: 40,
-    height: 40,
-    justifyContent: "center",
-    alignItems: "center",
-    borderRadius: 12,
-    backgroundColor: "rgba(255, 255, 255, 0.8)",
-  },
-  headerCenter: {
-    alignItems: "center",
-    gap: 10,
-  },
-  headerTitle: {
-    fontSize: 18,
-    fontFamily: typography.fontFamily.bold,
-    color: "#0F172A",
-    letterSpacing: -0.3,
-  },
-  assetBadge: {
-    flexDirection: "row",
-    alignItems: "center",
     backgroundColor: "#fff",
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 20,
-    gap: 8,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.08,
-    shadowRadius: 12,
-    elevation: 3,
-  },
-  usdcIconGradient: {
-    width: 22,
-    height: 22,
-    borderRadius: 11,
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  assetText: {
-    fontSize: 14,
-    fontFamily: typography.fontFamily.bold,
-    color: "#0F172A",
-    letterSpacing: 0.3,
-  },
-  assetNetwork: {
-    backgroundColor: "#F1F5F9",
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 8,
-  },
-  assetNetworkText: {
-    fontSize: 11,
-    fontFamily: typography.fontFamily.semibold,
-    color: "#64748B",
-  },
-  content: {
-    flex: 1,
-  },
-  scrollContent: {
-    paddingHorizontal: 20,
-    paddingTop: 4,
-  },
-  sectionLabel: {
-    fontSize: 12,
-    fontFamily: typography.fontFamily.semibold,
-    color: "#64748B",
-    textTransform: "uppercase",
-    letterSpacing: 1,
-    marginBottom: 12,
-  },
-  amountSection: {
-    marginBottom: 24,
-  },
-  amountCard: {
-    backgroundColor: "#fff",
-    borderRadius: 24,
-    padding: 24,
+    padding: 14,
+    borderRadius: 18,
     shadowColor: "#000",
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.06,
-    shadowRadius: 10,
-    elevation: 4,
+    shadowOpacity: 0.1,
+    shadowRadius: 16,
+    elevation: 5,
   },
-  amountHeader: {
-    marginBottom: 20,
-  },
-  amountInputContainer: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    marginBottom: 12,
-    gap: 8,
-  },
-  currencySymbol: {
-    marginTop: -8,
-  },
-  dollarSign: {
-    fontSize: 40,
-    fontFamily: typography.fontFamily.bold,
-    color: "#94A3B8",
-  },
-  amountInput: {
-    fontSize: 52,
-    fontFamily: typography.fontFamily.extrabold,
-    color: "#0F172A",
-    minWidth: 120,
-    textAlign: "center",
-    padding: 0,
-    letterSpacing: -1,
-  },
-  usdcBadge: {
-    backgroundColor: "#EFF6FF",
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 10,
-    marginTop: -8,
-  },
-  usdcBadgeText: {
-    fontSize: 13,
-    fontFamily: typography.fontFamily.bold,
-    color: "#3B82F6",
-  },
-  conversionRow: {
-    alignItems: "center",
-    marginBottom: 20,
-  },
-  convertedAmount: {
-    fontSize: 15,
-    fontFamily: typography.fontFamily.medium,
-    color: "#64748B",
-  },
-  errorBanner: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: "#FEE2E2",
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderRadius: 12,
-    gap: 8,
-    marginBottom: 20,
-  },
-  errorText: {
-    flex: 1,
-    fontSize: 13,
-    fontFamily: typography.fontFamily.semibold,
-    color: "#DC2626",
+  balanceCardContainer: {
+    marginHorizontal: 20,
+    marginBottom: 24,
+    shadowColor: colors.accent.primary,
+    shadowOffset: { width: 0, height: 12 },
+    shadowOpacity: 0.25,
+    shadowRadius: 24,
+    elevation: 12,
   },
   balanceCard: {
+    borderRadius: 28,
+    padding: 28,
+  },
+  balanceTop: {
+    marginBottom: 24,
+  },
+  balanceSection: {
+    flex: 1,
+  },
+  balanceLabel: {
+    color: "rgba(255,255,255,0.9)",
+    fontSize: 14,
+    marginBottom: 10,
+    letterSpacing: 0.5,
+  },
+  balanceRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: 16,
+  },
+  balanceAmount: {
+    color: "#fff",
+    fontSize: 40,
+    letterSpacing: -1,
+  },
+  eyeButton: {
+    backgroundColor: "rgba(255,255,255,0.25)",
+    padding: 10,
+    borderRadius: 14,
+  },
+  currencyInfoRow: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    backgroundColor: "#F8FAFC",
-    padding: 16,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: "#E2E8F0",
+    marginTop: -10,
   },
-  balanceLeft: {
+  nairaEquivalent: {
+    color: "rgba(255,255,255,0.95)",
+    fontSize: 16,
+    letterSpacing: 0.3,
+  },
+  walletAddressInCard: {
     flexDirection: "row",
+    justifyContent: "space-between",
     alignItems: "center",
-    gap: 12,
-  },
-  walletIconContainer: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
-    backgroundColor: "#EFF6FF",
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  balanceLabel: {
-    fontSize: 11,
-    fontFamily: typography.fontFamily.medium,
-    color: "#64748B",
-    marginBottom: 2,
-  },
-  balanceAmount: {
-    fontSize: 15,
-    fontFamily: typography.fontFamily.bold,
-    color: "#0F172A",
-  },
-  maxButton: {
-    borderRadius: 12,
-    overflow: "hidden",
-  },
-  maxButtonGradient: {
-    paddingHorizontal: 20,
-    paddingVertical: 10,
-  },
-  maxButtonText: {
-    fontSize: 13,
-    fontFamily: typography.fontFamily.bold,
-    color: "#fff",
-    letterSpacing: 0.5,
-  },
-  recipientSection: {
-    marginBottom: 24,
-  },
-  inputCard: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: "#fff",
-    borderRadius: 18,
+    backgroundColor: "rgba(255,255,255,0.15)",
     paddingHorizontal: 18,
-    paddingVertical: 16,
-    marginBottom: 16,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.04,
-    shadowRadius: 16,
-    elevation: 2,
-    borderWidth: 2,
-    borderColor: "#F1F5F9",
-  },
-  inputCardValid: {
-    borderColor: "#10B981",
-    backgroundColor: "#F0FDF4",
-  },
-  inputCardInvalid: {
-    borderColor: "#F87171",
-    backgroundColor: "#FEF2F2",
-  },
-  inputIconWrapper: {
-    marginRight: 14,
-  },
-  validIconContainer: {},
-  addressIconContainer: {
-    width: 22,
-    height: 22,
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  inputWrapper: {
-    flex: 1,
-  },
-  inputLabel: {
-    fontSize: 10,
-    fontFamily: typography.fontFamily.semibold,
-    color: "#94A3B8",
-    marginBottom: 4,
-    textTransform: "uppercase",
-    letterSpacing: 0.5,
-  },
-  addressInput: {
-    fontSize: 15,
-    fontFamily: typography.fontFamily.medium,
-    color: "#0F172A",
-    padding: 0,
-  },
-  clearButton: {
-    padding: 4,
-  },
-  quickActions: {
-    flexDirection: "row",
-    gap: 12,
-  },
-  quickActionButton: {
-    flex: 1,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: "#fff",
-    paddingVertical: 14,
-    borderRadius: 14,
-    gap: 8,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.04,
-    shadowRadius: 8,
-    elevation: 1,
-  },
-  quickActionIcon: {
-    width: 28,
-    height: 28,
-    borderRadius: 8,
-    backgroundColor: "#EFF6FF",
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  quickActionText: {
-    fontSize: 13,
-    fontFamily: typography.fontFamily.semibold,
-    color: "#334155",
-  },
-  summarySection: {
-    backgroundColor: "#fff",
-    borderRadius: 20,
-    padding: 20,
-    marginBottom: 16,
-    shadowColor: "#3B82F6",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.08,
-    shadowRadius: 20,
-    elevation: 4,
+    paddingVertical: 10,
+    borderRadius: 18,
     borderWidth: 1,
-    borderColor: "#E0E7FF",
+    borderColor: "rgba(255,255,255,0.2)",
   },
-  summaryHeader: {
+  addressInCardLeft: {
     flexDirection: "row",
     alignItems: "center",
     gap: 10,
-    marginBottom: 18,
-    paddingBottom: 16,
-    borderBottomWidth: 1,
-    borderBottomColor: "#F1F5F9",
   },
-  summaryIconContainer: {
-    width: 32,
-    height: 32,
-    borderRadius: 10,
-    backgroundColor: "#EFF6FF",
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  summaryTitle: {
+  addressInCardText: {
+    color: "rgba(255,255,255,0.95)",
     fontSize: 15,
-    fontFamily: typography.fontFamily.bold,
-    color: "#0F172A",
-    letterSpacing: -0.2,
+    letterSpacing: 0.5,
   },
-  summaryBody: {
-    gap: 2,
-  },
-  summaryRow: {
+  addressInCardActions: {
     flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    paddingVertical: 12,
+    gap: 10,
   },
-  summaryLabel: {
-    fontSize: 14,
-    fontFamily: typography.fontFamily.medium,
-    color: "#64748B",
+  addressInCardBtn: {
+    backgroundColor: "rgba(255,255,255,0.2)",
+    padding: 8,
+    borderRadius: 12,
   },
-  feeLabel: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-  },
-  summaryValue: {
-    fontSize: 14,
-    fontFamily: typography.fontFamily.semibold,
-    color: "#1E293B",
-  },
-  summaryDivider: {
-    height: 1,
-    backgroundColor: "#F1F5F9",
-    marginVertical: 12,
-  },
-  summaryRowTotal: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    paddingTop: 12,
-  },
-  summaryLabelTotal: {
-    fontSize: 15,
-    fontFamily: typography.fontFamily.bold,
-    color: "#0F172A",
-  },
-  totalValueContainer: {
-    alignItems: "flex-end",
-  },
-  summaryValueTotal: {
-    fontSize: 20,
-    fontFamily: typography.fontFamily.extrabold,
-    color: "#3B82F6",
-    marginBottom: 2,
-    letterSpacing: -0.5,
-  },
-  summaryValueNaira: {
-    fontSize: 13,
-    fontFamily: typography.fontFamily.medium,
-    color: "#64748B",
-  },
-  infoBanner: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    backgroundColor: "#fff",
-    padding: 16,
-    borderRadius: 16,
-    gap: 14,
-    borderWidth: 1,
-    borderColor: "#E0E7FF",
-  },
-  infoIconContainer: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
-    backgroundColor: "#EFF6FF",
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  infoTextContainer: {
-    flex: 1,
-  },
-  infoTitle: {
-    fontSize: 13,
-    fontFamily: typography.fontFamily.bold,
-    color: "#1E293B",
-    marginBottom: 4,
-  },
-  infoText: {
-    fontSize: 12,
-    fontFamily: typography.fontFamily.medium,
-    color: "#64748B",
-    lineHeight: 17,
-  },
-  bottomContainer: {
-    position: "absolute",
-    bottom: 0,
-    left: 0,
-    right: 0,
-    backgroundColor: "#F8FAFC",
-    paddingHorizontal: 20,
-    paddingTop: 10,
-    paddingBottom: 10,
-    borderTopWidth: 1,
-    borderTopColor: "#E2E8F0",
-  },
-  sendButton: {
-    borderRadius: 16,
-    overflow: "hidden",
+  koraCardContainer: {
+    marginHorizontal: 20,
+    marginBottom: 28,
     shadowColor: "#3B82F6",
     shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.3,
+    shadowOpacity: 0.25,
     shadowRadius: 20,
     elevation: 8,
   },
-  sendButtonDisabled: {
-    shadowOpacity: 0,
-    elevation: 0,
+  koraCard: {
+    borderRadius: 24,
+    padding: 24,
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
   },
-  sendButtonGradient: {
-    paddingVertical: 18,
+  koraLeft: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "center",
+    gap: 16,
+    flex: 1,
   },
-  sendButtonText: {
+  koraIconWrapper: {
+    backgroundColor: "rgba(255,255,255,0.25)",
+    padding: 14,
+    borderRadius: 18,
+  },
+  koraTextSection: {
+    flex: 1,
+  },
+  koraTitle: {
+    color: "rgba(255,255,255,0.95)",
+    fontSize: 14,
+    marginBottom: 6,
+  },
+  koraBalance: {
     color: "#fff",
+    fontSize: 24,
+    marginBottom: 4,
+    letterSpacing: -0.8,
+  },
+  koraSubtext: {
+    color: "rgba(255,255,255,0.95)",
+    fontSize: 13,
+  },
+  koraRight: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+  },
+  redeemBadge: {
+    backgroundColor: "rgba(255,255,255,0.25)",
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 14,
+  },
+  redeemBadgeText: {
+    color: "#fff",
+    fontSize: 13,
+  },
+  historySection: {
+    marginHorizontal: 20,
+    marginBottom: 20,
+  },
+  historySectionHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: 18,
+  },
+  historySectionTitle: {
+    fontSize: 20,
+    color: colors.text.primary,
+    letterSpacing: -0.5,
+  },
+  viewAllLink: {
+    fontSize: 15,
+    color: colors.text.muted,
+  },
+  historyList: {
+    backgroundColor: "#fff",
+    borderRadius: 24,
+    padding: 6,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.08,
+    shadowRadius: 16,
+    elevation: 5,
+  },
+  // Modal Styles
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: "rgba(0,0,0,0.65)",
+    justifyContent: "flex-end",
+  },
+  modalContent: {
+    backgroundColor: "#fff",
+    borderTopLeftRadius: 36,
+    borderTopRightRadius: 36,
+    padding: 28,
+    maxHeight: "90%",
+  },
+  modalClose: { alignSelf: "flex-end", padding: 8 },
+  modalHeader: { alignItems: "center", marginBottom: 28 },
+  modalIconCircle: {
+    width: 88,
+    height: 88,
+    borderRadius: 44,
+    justifyContent: "center",
+    alignItems: "center",
+    marginBottom: 18,
+  },
+  modalTitle: {
+    fontSize: 26,
+    color: colors.text.primary,
+    marginBottom: 10,
+    letterSpacing: -0.8,
+  },
+  modalBalance: { fontSize: 36, color: "#3B82F6", letterSpacing: -1.2 },
+  modalInfoBox: {
+    backgroundColor: colors.input.background,
+    borderRadius: 18,
+    padding: 18,
+    flexDirection: "row",
+    gap: 14,
+    marginBottom: 28,
+  },
+  modalInfoText: {
+    flex: 1,
+    fontSize: 14,
+    color: colors.text.secondary,
+    lineHeight: 22,
+  },
+  modalSection: { marginBottom: 24 },
+  modalSectionTitle: {
+    fontSize: 18,
+    color: colors.text.primary,
+    marginBottom: 18,
+  },
+  redeemOption: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    backgroundColor: "#F8FAFC",
+    padding: 18,
+    borderRadius: 18,
+    marginBottom: 14,
+  },
+  redeemOptionLeft: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 16,
+    flex: 1,
+  },
+  redeemOptionIcon: {
+    width: 52,
+    height: 52,
+    borderRadius: 16,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  redeemOptionTitle: {
     fontSize: 16,
-    fontFamily: typography.fontFamily.bold,
-    letterSpacing: 0.3,
+    color: colors.text.primary,
+    marginBottom: 4,
   },
-  sendButtonTextDisabled: {
-    color: "#94A3B8",
+  redeemOptionSubtext: { fontSize: 14, color: colors.text.secondary },
+  holdButton: { borderRadius: 18, overflow: "hidden" },
+  holdButtonGradient: {
+    flexDirection: "row",
+    justifyContent: "center",
+    alignItems: "center",
+    gap: 12,
+    padding: 20,
   },
+  holdButtonText: { color: "#fff", fontSize: 17 },
+  modalLockedSection: { alignItems: "center", paddingVertical: 36 },
+  modalLockedTitle: {
+    fontSize: 22,
+    color: colors.text.primary,
+    marginTop: 18,
+    marginBottom: 10,
+  },
+  modalLockedText: {
+    fontSize: 15,
+    color: colors.text.secondary,
+    textAlign: "center",
+    lineHeight: 24,
+    marginBottom: 28,
+    paddingHorizontal: 20,
+  },
+  progressBar: {
+    width: "100%",
+    height: 10,
+    backgroundColor: "#E2E8F0",
+    borderRadius: 5,
+    overflow: "hidden",
+    marginBottom: 14,
+  },
+  progressFill: { height: "100%", backgroundColor: "#3B82F6" },
+  progressText: { fontSize: 15, color: colors.text.secondary },
 });
-
-export default SendScreen;
